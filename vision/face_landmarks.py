@@ -151,7 +151,7 @@ if __name__ == "__main__":
 
         simplified_paths = simplify_paths(merged_paths, epsilon=1.5)
 
-        paper = (-2.0, 7.0, 12.5, 9.5)
+        paper = (-10.5, 5.0, 21.0, 14.8)
 
         drawing_paths = fit_paths_to_paper(simplified_paths, paper)
 
@@ -170,7 +170,7 @@ if __name__ == "__main__":
 
         print(f"Drawing paths: {len(drawing_paths)}")
 
-        robot = DrawingArm(link1=10, link2=10)
+        robot = DrawingArm(link1=12.5, link2=14.0)
 
         unreachable = 0
 

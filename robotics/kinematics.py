@@ -22,7 +22,7 @@ class DrawingArm:
     def forward(self, s1, s2):
         """Convert servo angles to pen coordinates (cm)."""
         t1 = np.radians(s1)
-        t2 = np.radians(self.elbow_direction * s2)
+        t2 = np.radians(self.elbow_direction * (s2 - 90))
 
         x = self.link1 * np.cos(t1) + self.link2 * np.cos(t1 + t2)
         y = self.link1 * np.sin(t1) + self.link2 * np.sin(t1 + t2)
@@ -50,7 +50,7 @@ class DrawingArm:
         )
 
         s1 = np.degrees(t1)
-        s2 = np.degrees(t2) / self.elbow_direction
+        s2 = 90 + np.degrees(t2) / self.elbow_direction
 
         if not (0 <= s1 <= 180 and 0 <= s2 <= 180):
             raise UnreachableTarget("Target violates servo limits")

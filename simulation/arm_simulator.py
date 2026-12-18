@@ -2,7 +2,7 @@ import json
 import threading
 import time
 import traceback
-
+import serial
 import numpy as np
 import matplotlib
 matplotlib.use("qtagg")
@@ -16,18 +16,18 @@ from planning.shapes import interpolate_line
 plt.rcParams["figure.raise_window"] = False
 
 # ---------------- settings (match your robot) ----------------
-L1 = 10.0                  # cm, stick 1 length
-L2 = 10.0                  # cm, stick 2 length
+L1 = 12.5                  # cm, stick 1 length
+L2 = 14.0                  # cm, stick 2 length
 S2_DIR = -1                # -1: elbow bends clockwise as servo 2 increases, +1: other way
 
 PEN_UP_ANGLE = 60
 PEN_DOWN_ANGLE = 30
 PEN_CONTACT_ANGLE = 45     # pen touches paper when servo 3 <= this
 
-PAPER = (-2.0, 7.0, 12.5, 9.5)    # x, y, width, height in cm
+PAPER = (-10.5, 5.0, 21.0, 14.8)    # x, y, width, height in cm
 HOME = (90, 90, PEN_UP_ANGLE)
 SPEED = 0.5                # time scale for EVERYTHING: 1 = real time, 2 = twice as fast, 0.5 = half speed
-SERVO_SPEED = 600.0        # deg/s, shoulder/elbow (SG90 is about 0.1 s per 60 deg)
+SERVO_SPEED = 90.0        # deg/s, shoulder/elbow (SG90 is about 0.1 s per 60 deg)
 PEN_SPEED = 150.0          # deg/s, pen servo - lift/lower gently (60 deg -> 0.4 s)
 PEN_SETTLE = 0.15          # s to wait after the pen goes up or down (lets it stop bouncing)
 POINT_DELAY = 0.02         # s (real time) to wait at each 0.1 cm step while drawing
@@ -69,6 +69,7 @@ class ArmSimulator:
         self._timer.add_callback(self._on_timer)
         self._timer.start()
         self.fig.canvas.mpl_connect("close_event", self._on_close)
+        self.arduino = serial.Serial("COM3", 115200)
 
     # ================= Arduino-like API =================
     # (call these from my_program; they run in the worker thread)
@@ -101,7 +102,15 @@ class ArmSimulator:
 
     def home(self):
         self.send(*HOME)
+    def send_angles(self, angle1, angle2):
+        angles = (round(angle1), round(angle2))
 
+        if angles == getattr(self, "_last_angles", None):
+            return
+
+        command = f"{angles[0]},{angles[1]}\n"
+        self.arduino.write(command.encode())
+        self._last_angles = angles
     def move_to(self, x, y):
         """Move the pen to an XY position (cm), with pen lifted."""
         s1, s2 = self.robot.inverse(x, y)
@@ -212,6 +221,7 @@ class ArmSimulator:
                 self.s = start + (target - start) * i / steps
                 self._ink()
                 self._dirty = True
+            self.send_angles(self.s[0], self.s[1])  # ADD THIS
             if animate:
                 self._sleep(step_time)
         with self._lock:
@@ -352,7 +362,28 @@ class ArmSimulator:
 # (It runs in a background thread, so the window stays responsive.)
 # =====================================================================
 
+def draw_circle(arm):
+    cx, cy = 0, 22
+    r = 3
 
+    points = [
+        (cx + r * np.cos(t), cy + r * np.sin(t))
+        for t in np.linspace(0, 2 * np.pi, 120)
+    ]
+
+    arm.draw_path(points)
+
+
+def draw_rectangle(arm):
+    points = [
+        (-4, 19.5),
+        ( 4, 19.5),
+        ( 4, 24.5),
+        (-4, 24.5),
+        (-4, 19.5)
+    ]
+
+    arm.draw_path(points)
 def my_program(arm):
     arm.clear()
 
@@ -361,8 +392,11 @@ def my_program(arm):
 
     print(f"Drawing portrait using {len(paths)} paths...")
 
-    arm.draw_paths(paths)
+    #arm.draw_paths(paths)
+    arm.pen_down()
 
+    draw_circle(arm)
+    #draw_rectangle(arm)
     arm.pen_up()
     arm.home()
 
